@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Lights Out trailer</title>
+<script src="./assets/gsap.min.js"></script>
+<style>
+  html, body { margin: 0; background: #070b10; }
+  #root {
+    position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #070b10;
+    font-family: "Segoe UI", system-ui, sans-serif; color: #e9eff6;
+  }
+  .clip { position: absolute; inset: 0; overflow: hidden; }
+  .center { display: grid; place-items: center; text-align: center; }
+
+  /* Title + end cards */
+  .logo { font-size: 200px; font-weight: 800; letter-spacing: 10px; line-height: 1; margin: 0; }
+  .logo .out { color: #f2c14e; }
+  .tagline { font-size: 52px; color: #8ea2b7; margin: 28px 0 0; }
+  .glow { position: absolute; width: 1200px; height: 1200px; left: 360px; top: -60px; border-radius: 50%;
+          background: radial-gradient(circle, rgba(242,193,78,.18), rgba(242,193,78,0) 60%); }
+  .credit { font-size: 36px; color: #8ea2b7; margin: 22px 0 0; }
+  .credit b { color: #e9eff6; }
+
+  /* Gameplay scenes */
+  /* Game's own page colour, so push-ins past the screenshot edge don't show a seam */
+  .shot { position: absolute; inset: 0; will-change: transform; background: #0d141d; box-shadow: 0 0 0 4000px #0d141d; }
+  .shot img { width: 1920px; height: 1080px; display: block; }
+  .shade { position: absolute; inset: 0;
+           background: linear-gradient(180deg, rgba(7,11,16,0) 50%, rgba(7,11,16,.85) 70%, rgba(7,11,16,.97) 100%); }
+  .caption { position: absolute; left: 0; right: 0; bottom: 80px; text-align: center; }
+  .caption h2 { margin: 0; font-size: 84px; font-weight: 800; text-shadow: 0 4px 24px rgba(0,0,0,.8); }
+  .caption p { margin: 14px 0 0; font-size: 44px; color: #f2c14e; font-weight: 600; text-shadow: 0 3px 16px rgba(0,0,0,.8); }
+  .step { position: absolute; top: 48px; left: 60px; font-size: 30px; font-weight: 700; letter-spacing: 4px;
+          color: #070b10; background: #f2c14e; padding: 8px 20px; border-radius: 10px; }
+  .redflash { position: absolute; inset: 0; background: #ff2a2a; opacity: 0; mix-blend-mode: screen; }
+  /* Alarm slams into the caption slot so the Lobby (YOU + drone) stays clear */
+  .alarm { position: absolute; bottom: 120px; left: 0; right: 0; text-align: center; font-size: 130px; font-weight: 900;
+           color: #ff6b6b; letter-spacing: 8px; text-shadow: 0 0 40px rgba(255,60,60,.7), 0 4px 24px rgba(0,0,0,.9); opacity: 0; }
+  /* Lighter shade for push-ins whose subject sits low in frame */
+  .shade-low { position: absolute; inset: 0;
+           background: linear-gradient(180deg, rgba(7,11,16,0) 62%, rgba(7,11,16,.85) 76%, rgba(7,11,16,.97) 100%); }
+  /* Flashlight on the suspects list */
+  .spot { position: absolute; inset: 0; opacity: 0;
+          background: radial-gradient(ellipse 560px 420px at 960px 330px, rgba(7,11,16,0) 55%, rgba(7,11,16,.82) 100%); }
+  .blackout { position: absolute; inset: 0; background: #000; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="25" data-width="1920" data-height="1080" data-fps="30">
+
+  <!-- 1. Title: the lights flicker on -->
+  <section id="s1" class="clip center" data-start="0" data-duration="3.5" data-track-index="1">
+    <div class="glow" id="s1-glow"></div>
+    <div>
+      <h1 class="logo" id="s1-logo">LIGHTS <span class="out">OUT</span></h1>
+      <p class="tagline" id="s1-tag">Night shift at the museum.</p>
+    </div>
+  </section>
+
+  <!-- 2. Setup -->
+  <section id="s2" class="clip" data-start="3.5" data-duration="3.5" data-track-index="1">
+    <div class="shot" id="s2-shot"><img src="./assets/01-start.png" alt=""></div>
+    <div class="shade"></div>
+    <div class="caption" id="s2-cap">
+      <h2>The masterpiece was swapped for a fake.</h2>
+      <p>4 suspects · 10 moves · 1 patrol drone</p>
+    </div>
+  </section>
+
+  <!-- 3. Clues -->
+  <section id="s3" class="clip" data-start="7" data-duration="4" data-track-index="1">
+    <div class="shot" id="s3-shot-a"><img src="./assets/03-clue.png" alt=""></div>
+    <div class="shot" id="s3-shot-b"><img src="./assets/04-one-left.png" alt=""></div>
+    <div class="spot" id="s3-spot"></div>
+    <div class="shade-low"></div>
+    <div class="step" id="s3-step">READ THE CLUES</div>
+    <div class="caption" id="s3-cap">
+      <h2>Every clue rules out a fake.</h2>
+      <p>Three clues, one suspect left.</p>
+    </div>
+  </section>
+
+  <!-- 4. Drone alarm -->
+  <section id="s4" class="clip" data-start="11" data-duration="3.5" data-track-index="1">
+    <div class="shot" id="s4-shot"><img src="./assets/07-alarm.png" alt=""></div>
+    <div class="redflash" id="s4-flash"></div>
+    <div class="shade"></div>
+    <div class="alarm" id="s4-alarm">ALARM! −2 MOVES</div>
+    <div class="step" id="s4-step">DODGE THE DRONE</div>
+    <div class="caption" id="s4-cap">
+      <h2>End a turn with the drone and you pay.</h2>
+      <p>Watch the dashed room. Time your moves.</p>
+    </div>
+  </section>
+
+  <!-- 5. Take -->
+  <section id="s5" class="clip" data-start="14.5" data-duration="3.5" data-track-index="1">
+    <div class="shot" id="s5-shot"><img src="./assets/05-take.png" alt=""></div>
+    <div class="shade-low"></div>
+    <div class="step" id="s5-step">TAKE THE REAL ONE</div>
+    <div class="caption" id="s5-cap">
+      <h2>Grab the Glass Vase.</h2>
+      <p>Take a fake and the building seals.</p>
+    </div>
+  </section>
+
+  <!-- 6. Win -->
+  <section id="s6" class="clip" data-start="18" data-duration="3.5" data-track-index="1">
+    <div class="shot" id="s6-shot"><img src="./assets/06-win.png" alt=""></div>
+    <div class="shade"></div>
+    <div class="caption" id="s6-cap">
+      <h2>Back to the Lobby before the lights come on.</h2>
+      <p>Won with 1 move to spare.</p>
+    </div>
+  </section>
+
+  <!-- 7. End card -->
+  <section id="s7" class="clip center" data-start="21.5" data-duration="3.5" data-track-index="1">
+    <div class="glow" id="s7-glow"></div>
+    <div>
+      <h1 class="logo" id="s7-logo">LIGHTS <span class="out">OUT</span></h1>
+      <p class="tagline" id="s7-tag">Read the clues. Dodge the drone. Beat the lights.</p>
+      <p class="credit" id="s7-credit">A <b>Museum Floor</b> map game · Wildcard track · <b>AI Dev NYC Game Night</b></p>
+    </div>
+    <div class="blackout" id="s7-black"></div>
+  </section>
+
+  <!-- Audio. Music: "Dre style rap loop" by stankbeast (CC BY 4.0). SFX: CC0 / Pixabay, see assets/CREDITS.md -->
+  <!-- The track's full beat drops 13.34s in; starting at 9.84s lands the drop on the cut to gameplay (3.5s).
+       It cuts dead when the lights go out. -->
+  <audio id="a-bgm" class="clip" src="./assets/music/dre-style-rap-loop.mp3" data-start="0" data-duration="24.42" data-media-start="9.84" data-volume="0.45" data-fade-in="0.3" data-fade-out="0.04" data-track-index="10"></audio>
+  <audio id="a-flicker" class="clip" src="./assets/sfx/flicker.mp3" data-start="0.2" data-duration="1.2" data-media-start="0.55" data-volume="3" data-fade-out="0.2" data-track-index="11"></audio>
+  <audio id="a-scratch" class="clip" src="./assets/sfx/scratch.mp3" data-start="2.9" data-duration="0.6" data-volume="2" data-fade-out="0.08" data-track-index="11"></audio>
+  <audio id="a-whoosh-3" class="clip" src="./assets/sfx/whoosh-short.mp3" data-start="6.8" data-duration="0.57" data-volume="0.5" data-track-index="12"></audio>
+  <audio id="a-whoosh-4" class="clip" src="./assets/sfx/whoosh-short.mp3" data-start="10.8" data-duration="0.57" data-volume="0.5" data-track-index="12"></audio>
+  <audio id="a-alarm" class="clip" src="./assets/sfx/alarm.mp3" data-start="11.3" data-duration="1.7" data-volume="3.5" data-fade-out="0.3" data-track-index="11"></audio>
+  <audio id="a-hit-alarm" class="clip" src="./assets/sfx/impact-bass-1.mp3" data-start="11.3" data-duration="2.1" data-volume="0.5" data-track-index="13"></audio>
+  <audio id="a-whoosh-5" class="clip" src="./assets/sfx/whoosh-short.mp3" data-start="14.3" data-duration="0.57" data-volume="0.5" data-track-index="12"></audio>
+  <audio id="a-pop" class="clip" src="./assets/sfx/pop.mp3" data-start="15.0" data-duration="0.72" data-volume="0.8" data-track-index="11"></audio>
+  <audio id="a-whoosh-6" class="clip" src="./assets/sfx/whoosh-short.mp3" data-start="17.8" data-duration="0.57" data-volume="0.5" data-track-index="12"></audio>
+  <audio id="a-cash" class="clip" src="./assets/sfx/cash-register.mp3" data-start="18.3" data-duration="1.07" data-volume="0.9" data-track-index="11"></audio>
+  <audio id="a-hit-logo" class="clip" src="./assets/sfx/impact-bass-1.mp3" data-start="21.7" data-duration="2.1" data-volume="0.6" data-track-index="13"></audio>
+  <audio id="a-powerdown" class="clip" src="./assets/sfx/power-down.mp3" data-start="24.25" data-duration="0.75" data-media-start="1.1" data-volume="0.7" data-fade-out="0.15" data-track-index="11"></audio>
+</div>
+
+<script>
+  window.__timelines = window.__timelines || {};
+  const tl = gsap.timeline({ paused: true });
+
+  // 1. Title: flicker the lights on, then settle
+  tl.fromTo('#s1-logo', { opacity: 0 }, { opacity: 1, duration: 0.06 }, 0.30)
+    .to('#s1-logo', { opacity: 0.15, duration: 0.05 }, 0.42)
+    .to('#s1-logo', { opacity: 1, duration: 0.05 }, 0.55)
+    .to('#s1-logo', { opacity: 0.3, duration: 0.04 }, 0.70)
+    .to('#s1-logo', { opacity: 1, duration: 0.08 }, 0.80)
+    .fromTo('#s1-glow', { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1, duration: 1.2, ease: 'power2.out' }, 0.8)
+    .fromTo('#s1-tag', { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power3.out' }, 1.3)
+    .to('#s1-logo, #s1-tag', { opacity: 0, duration: 0.3 }, 3.2);
+
+  // 2. Setup: slow push-in on the full board
+  // Anchored at the top so the game's "Lights Out" header never gets half-cropped.
+  tl.fromTo('#s2-shot', { scale: 1.0, transformOrigin: '50% 0%' }, { scale: 1.08, duration: 3.5, ease: 'none' }, 3.5)
+    .fromTo('#s2-shot', { opacity: 0 }, { opacity: 1, duration: 0.3 }, 3.5)
+    .fromTo('#s2-cap', { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' }, 3.8);
+
+  // 3. Clues: push in until the suspects list sits centred above the caption, flashlight on it,
+  // then cross-fade to "one left". Origin 0 0 + explicit x/y: screenshot px p lands at p*scale + x.
+  // Suspects panel (x 1300-1775, y 618+) -> centred at x 960, heading at y ~90.
+  // Both shots share one move so the cut between them lines up exactly.
+  tl.fromTo('#s3-shot-a, #s3-shot-b', { scale: 1.0, x: 0, y: 0, transformOrigin: '0 0' },
+                                      { scale: 1.35, x: -1115, y: -787, duration: 2.2, ease: 'power2.inOut' }, 7)
+    .to('#s3-shot-a, #s3-shot-b', { y: -800, scale: 1.37, x: -1145, duration: 1.8, ease: 'none' }, 9.2)
+    .fromTo('#s3-spot', { opacity: 0 }, { opacity: 1, duration: 0.7 }, 8.6)
+    .fromTo('#s3-shot-b', { opacity: 0 }, { opacity: 1, duration: 0.2, ease: 'none' }, 9.6)
+    .fromTo('#s3-step', { opacity: 0, x: -40 }, { opacity: 1, x: 0, duration: 0.4 }, 7.2)
+    .fromTo('#s3-cap', { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' }, 7.4);
+
+  // 4. Alarm: shake + red flash
+  // Framed on the Lobby (YOU + drone) and the moves counter; header pushed fully off the top.
+  tl.fromTo('#s4-shot', { scale: 1.3, x: -150, y: -120, transformOrigin: '0 0' },
+                        { scale: 1.36, x: -170, y: -135, duration: 3.5, ease: 'none' }, 11)
+    .fromTo('#s4-flash', { opacity: 0 }, { opacity: 0.45, duration: 0.08 }, 11.3)
+    .to('#s4-flash', { opacity: 0, duration: 0.25 }, 11.4)
+    .fromTo('#s4-flash', { opacity: 0 }, { opacity: 0.35, duration: 0.08, immediateRender: false }, 11.7)
+    .to('#s4-flash', { opacity: 0, duration: 0.3 }, 11.8)
+    .fromTo('#s4-alarm', { opacity: 0, scale: 1.4 }, { opacity: 1, scale: 1, duration: 0.25, ease: 'back.out(2)' }, 11.3)
+    .to('#s4-alarm', { opacity: 0, y: -20, duration: 0.25 }, 12.6)
+    // Shake the image inside the shot so it doesn't fight the shot's framing x/y.
+    .fromTo('#s4-shot img', { x: 0 }, { x: 14, duration: 0.05, repeat: 5, yoyo: true }, 11.3)
+    .fromTo('#s4-step', { opacity: 0, x: -40 }, { opacity: 1, x: 0, duration: 0.4 }, 11.1)
+    // Caption takes the slot once the alarm clears.
+    .fromTo('#s4-cap', { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' }, 12.8);
+
+  // 5. Take: push in on Design room + status line
+  // Ends framed on Design (YOU), "Take Glass Vase" and "holding Glass Vase"; header fully off the top.
+  tl.fromTo('#s5-shot', { scale: 1.0, x: 0, y: 0, transformOrigin: '0 0' },
+                        { scale: 1.25, x: -712, y: -142, duration: 3.5, ease: 'power1.out' }, 14.5)
+    .fromTo('#s5-step', { opacity: 0, x: -40 }, { opacity: 1, x: 0, duration: 0.4 }, 14.6)
+    .fromTo('#s5-cap', { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' }, 14.8);
+
+  // 6. Win: pop toward the dialog
+  tl.fromTo('#s6-shot', { scale: 1.0, transformOrigin: '50% 50%' }, { scale: 1.2, duration: 3.5, ease: 'power2.out' }, 18)
+    .fromTo('#s6-cap', { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' }, 18.4);
+
+  // 7. End card, then the lights go out
+  tl.fromTo('#s7-black', { opacity: 1 }, { opacity: 0, duration: 0.4 }, 21.5)
+    .fromTo('#s7-glow', { opacity: 0 }, { opacity: 1, duration: 1 }, 21.6)
+    .fromTo('#s7-logo', { opacity: 0, scale: 0.92 }, { opacity: 1, scale: 1, duration: 0.6, ease: 'power3.out' }, 21.7)
+    .fromTo('#s7-tag', { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.5 }, 22.2)
+    .fromTo('#s7-credit', { opacity: 0 }, { opacity: 1, duration: 0.5 }, 22.6)
+    .to('#s7-black', { opacity: 1, duration: 0.08 }, 24.4)
+    .to('#s7-black', { opacity: 0.3, duration: 0.06 }, 24.5)
+    .to('#s7-black', { opacity: 1, duration: 0.1 }, 24.62);
+
+  window.__timelines.main = tl;
+</script>
+</body>
+</html>

@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lights Out</title>
+<style>
+  :root {
+    --bg: #0d141d;
+    --panel: #151f2b;
+    --panel-2: #1b2836;
+    --line: #2b3b4e;
+    --text: #e9eff6;
+    --muted: #8ea2b7;
+    --accent: #f2c14e;
+    --adj: #7cc4ff;
+    --good: #6fd39b;
+    --bad: #ff6b6b;
+    --drone: #ff8c5a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 20px 16px 32px; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; margin-bottom: 14px; }
+  h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
+  h1 span { color: var(--accent); }
+  .pitch { color: var(--muted); margin: 0; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; }
+  .layout > * { min-width: 0; }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+
+  .board { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px; }
+  svg { width: 100%; height: auto; display: block; user-select: none; }
+  .corridor { stroke: #3a4f66; stroke-width: 6; stroke-linecap: round; }
+  .corridor.open { stroke: #4f7fa8; }
+  .room rect { fill: var(--panel-2); stroke: #3a4f66; stroke-width: 2; transition: stroke .15s, fill .15s; }
+  .room text.name { fill: var(--text); font-size: 18px; font-weight: 600; text-anchor: middle; }
+  .room text.tag { fill: var(--muted); font-size: 13px; text-anchor: middle; }
+  .room.adjacent { cursor: pointer; }
+  .room.adjacent rect { stroke: var(--adj); stroke-width: 3; }
+  .room.adjacent:hover rect, .room.adjacent:focus rect { fill: #213447; }
+  .room.adjacent:focus { outline: none; }
+  .room.blocked { cursor: not-allowed; }
+  .room.here rect { stroke: var(--accent); stroke-width: 3; fill: #2a2a1f; }
+  .room.drone-next rect { stroke-dasharray: 8 6; }
+  .room.drone-next.adjacent rect { stroke: var(--drone); }
+  .room.shake { animation: shake .3s; }
+  @keyframes shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+  .token { transition: transform .35s ease; pointer-events: none; }
+  .badge { font-size: 12px; font-weight: 700; text-anchor: middle; }
+
+  .side { display: flex; flex-direction: column; gap: 12px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+  .card h2 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+  .moves { display: flex; align-items: baseline; gap: 10px; }
+  .moves .num { font-size: 40px; font-weight: 800; color: var(--accent); line-height: 1; }
+  .moves.low .num { color: var(--bad); }
+  .pips { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 8px; }
+  .pip { width: 14px; height: 14px; border-radius: 3px; background: var(--accent); }
+  .pip.used { background: #2d3a48; }
+  .status { margin-top: 8px; color: var(--muted); font-size: 14px; }
+  .status b { color: var(--text); }
+
+  ul.suspects { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  ul.suspects li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 8px; background: var(--panel-2); }
+  ul.suspects li.out { opacity: .45; text-decoration: line-through; }
+  ul.suspects li .where { color: var(--muted); font-size: 13px; }
+  .clues { margin: 10px 0 0; padding-left: 18px; color: var(--muted); font-size: 14px; }
+  .clues li { margin-bottom: 4px; }
+  .clues li.got { color: var(--text); }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  button {
+    font: inherit; font-weight: 600; border-radius: 9px; padding: 8px 14px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--panel-2); color: var(--text);
+  }
+  button:hover:not(:disabled) { border-color: var(--adj); }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  button.take { border-color: var(--accent); color: var(--accent); }
+  button.primary { background: var(--accent); color: #1a1405; border-color: var(--accent); }
+  .hint { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+
+  .log { list-style: none; margin: 0; padding: 0; font-size: 14px; display: grid; gap: 6px; max-height: 190px; overflow: auto; }
+  .log li { color: var(--muted); padding-left: 10px; border-left: 3px solid var(--line); }
+  .log li:first-child { color: var(--text); border-left-color: var(--accent); }
+  .log li.bad:first-child { border-left-color: var(--bad); }
+  .log li.good:first-child { border-left-color: var(--good); }
+
+  .rules { margin-top: 14px; color: var(--muted); font-size: 14px; }
+  .rules b { color: var(--text); }
+
+  .overlay {
+    position: fixed; inset: 0; background: rgba(5, 8, 12, .72); display: none;
+    align-items: center; justify-content: center; padding: 16px; z-index: 10;
+  }
+  .overlay.show { display: flex; }
+  .dialog { background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 24px; max-width: 420px; width: 100%; text-align: center; }
+  .dialog.win { border-color: var(--good); }
+  .dialog.lose { border-color: var(--bad); }
+  .dialog h2 { margin: 0 0 8px; font-size: 26px; }
+  .dialog.win h2 { color: var(--good); }
+  .dialog.lose h2 { color: var(--bad); }
+  .dialog p { color: var(--muted); margin: 0 0 18px; }
+  .dialog .actions { justify-content: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Lights <span>Out</span></h1>
+    <p class="pitch">Night shift at the museum: find the real artifact, dodge the drone, get back to the Lobby before the lights come on.</p>
+  </header>
+
+  <div class="layout">
+    <div>
+      <div class="board">
+        <svg id="map" viewBox="0 0 800 420" role="img" aria-label="Museum floor map"></svg>
+      </div>
+      <div class="rules">
+        <b>How to play:</b> Click a room next to you (blue outline) to move, which costs 1 move. Each turn the
+        <b style="color:var(--drone)">security drone</b> moves one room along its loop. Its next room has a dashed outline.
+        If you and the drone end a turn in the same room, the alarm costs you <b>2 extra moves</b>.
+        Each <b>?</b> room holds a clue that rules out one fake. The real artifact is in the Courtyard or Design.
+        Take it and get back to the <b>Lobby</b>. If you take a fake, you lose.
+      </div>
+    </div>
+
+    <aside class="side">
+      <div class="card">
+        <h2 id="nightLabel">Night 1</h2>
+        <div class="moves" id="movesBox"><span class="num" id="movesNum">0</span><span>moves left</span></div>
+        <div class="pips" id="pips"></div>
+        <div class="status" id="statusLine"></div>
+      </div>
+
+      <div class="card">
+        <h2>This room</h2>
+        <div class="actions" id="roomActions"></div>
+        <p class="hint" id="roomHint"></p>
+      </div>
+
+      <div class="card">
+        <h2>Suspects</h2>
+        <ul class="suspects" id="suspects"></ul>
+        <ol class="clues" id="clues"></ol>
+      </div>
+
+      <div class="card">
+        <h2>What changed</h2>
+        <ul class="log" id="log"></ul>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="dialog" id="dialog">
+    <h2 id="endTitle"></h2>
+    <p id="endText"></p>
+    <div class="actions">
+      <button class="primary" id="nextNight">Next night</button>
+      <button id="retryNight">Retry this night</button>
+    </div>
+  </div>
+</div>
+
+<script id="logic">
+// ---------- Pure game logic (no DOM): tested separately ----------
+const ROOMS = {
+  lobby:     { name: 'Lobby',      x: 150, y: 110 },
+  paintings: { name: 'Paintings',  x: 400, y: 110 },
+  sculpture: { name: 'Sculpture',  x: 650, y: 110 },
+  photo:     { name: 'Photo Room', x: 150, y: 310 },
+  courtyard: { name: 'Courtyard',  x: 400, y: 310 },
+  design:    { name: 'Design',     x: 650, y: 310 },
+};
+// Corridors from the Museum Floor map in the Game Night asset pack.
+const EDGES = [
+  ['lobby', 'paintings'], ['paintings', 'sculpture'], ['lobby', 'photo'],
+  ['photo', 'courtyard'], ['courtyard', 'design'], ['paintings', 'courtyard'],
+  ['sculpture', 'design'],
+];
+const DRONE_LOOP = ['lobby', 'paintings', 'courtyard', 'photo'];
+// The drone's starting point on its loop changes each night. It is picked by hashing the
+// night number, so it looks random but the same night always starts the same way (fair retries).
+function droneStartFor(night) {
+  let h = Math.imul(night, 0x9E3779B1) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 0x85EBCA77) >>> 0;
+  h = (h ^ (h >>> 13)) >>> 0;
+  return h % DRONE_LOOP.length;
+}
+const CLUE_ROOMS = ['paintings', 'sculpture', 'photo'];
+const OBJECTS = [
+  { id: 'owl',    name: 'Stone Owl',     room: 'courtyard', clue: 'The real one has no feathers, not even carved ones.' },
+  { id: 'fish',   name: 'Bronze Fish',   room: 'courtyard', clue: 'The real one has never been underwater.' },
+  { id: 'vase',   name: 'Glass Vase',    room: 'design',    clue: "The real one isn't see-through." },
+  { id: 'teapot', name: 'Silver Teapot', room: 'design',    clue: 'The real one has never held tea.' },
+];
+const START_MOVES = 10;
+const ALARM_COST = 2;
+const REAL_ORDER = [2, 0, 3, 1]; // which object is real on nights 1, 2, 3, 4, then repeat
+
+function neighbors(room) {
+  const out = [];
+  for (const [a, b] of EDGES) {
+    if (a === room) out.push(b);
+    else if (b === room) out.push(a);
+  }
+  return out;
+}
+function isAdjacent(a, b) { return neighbors(a).includes(b); }
+function droneRoom(s) { return DRONE_LOOP[s.droneIdx]; }
+function droneNextRoom(s) { return DRONE_LOOP[(s.droneIdx + 1) % DRONE_LOOP.length]; }
+
+function newGame(night = 1) {
+  const realIdx = REAL_ORDER[(night - 1) % REAL_ORDER.length];
+  const fakes = OBJECTS.filter((_, i) => i !== realIdx);
+  // Rotate which clue room holds which fake's clue, so every night is different.
+  const rot = (night - 1) % 3;
+  const clueFor = {};
+  CLUE_ROOMS.forEach((room, i) => { clueFor[room] = fakes[(i + rot) % 3].id; });
+  return {
+    night,
+    realId: OBJECTS[realIdx].id,
+    clueFor,          // room -> id of the fake that this clue rules out
+    room: 'lobby',
+    droneIdx: droneStartFor(night),
+    moves: START_MOVES,
+    cluesRead: [],    // rooms whose clue has been read
+    eliminated: [],   // ids of fakes ruled out
+    holding: null,
+    status: 'playing',
+    turn: 0,
+  };
+}
+
+function objById(id) { return OBJECTS.find(o => o.id === id); }
+
+// Each action returns { ok, events: [{text, kind}] }; kind is 'info' | 'good' | 'bad'.
+function endTurn(s, events) {
+  s.turn += 1;
+  // Read the clue on arrival.
+  if (CLUE_ROOMS.includes(s.room) && !s.cluesRead.includes(s.room)) {
+    s.cluesRead.push(s.room);
+    const fake = objById(s.clueFor[s.room]);
+    s.eliminated.push(fake.id);
+    events.push({ text: `Clue found in ${ROOMS[s.room].name}: "${fake.clue}" That rules out the ${fake.name}.`, kind: 'good' });
+  }
+  // Drone moves one step along its loop.
+  s.droneIdx = (s.droneIdx + 1) % DRONE_LOOP.length;
+  events.push({ text: `The drone moved to ${ROOMS[droneRoom(s)].name}.`, kind: 'info' });
+  if (droneRoom(s) === s.room) {
+    s.moves -= ALARM_COST;
+    events.push({ text: `ALARM! The drone caught you in ${ROOMS[s.room].name}. You lose ${ALARM_COST} moves.`, kind: 'bad' });
+  }
+  const real = objById(s.realId);
+  if (s.room === 'lobby' && s.holding === s.realId && s.moves >= 0) {
+    s.status = 'won';
+    events.push({ text: `You put the real ${real.name} back in the Lobby before the lights came on!`, kind: 'good' });
+  } else if (s.moves <= 0) {
+    s.moves = Math.max(0, s.moves);
+    s.status = 'lost';
+    events.push({ text: 'The lights came back on before the real artifact was back in the Lobby.', kind: 'bad' });
+  }
+}
+
+function move(s, to) {
+  if (s.status !== 'playing') return { ok: false, events: [{ text: 'The night is over. Press Restart.', kind: 'bad' }] };
+  if (!ROOMS[to]) return { ok: false, events: [{ text: 'That is not a room.', kind: 'bad' }] };
+  if (to === s.room) return { ok: false, events: [{ text: "You're already here. Use Wait to stay put.", kind: 'bad' }] };
+  if (!isAdjacent(s.room, to)) {
+    return { ok: false, events: [{ text: `No corridor from ${ROOMS[s.room].name} to ${ROOMS[to].name}. Pick a room with a blue outline.`, kind: 'bad' }] };
+  }
+  const events = [{ text: `You moved from ${ROOMS[s.room].name} to ${ROOMS[to].name} (-1 move).`, kind: 'info' }];
+  s.room = to;
+  s.moves -= 1;
+  endTurn(s, events);
+  return { ok: true, events };
+}
+
+function wait(s) {
+  if (s.status !== 'playing') return { ok: false, events: [{ text: 'The night is over. Press Restart.', kind: 'bad' }] };
+  const events = [{ text: `You waited in ${ROOMS[s.room].name} (-1 move).`, kind: 'info' }];
+  s.moves -= 1;
+  endTurn(s, events);
+  return { ok: true, events };
+}
+
+function take(s, id) {
+  const obj = objById(id);
+  if (s.status !== 'playing') return { ok: false, events: [{ text: 'The night is over. Press Restart.', kind: 'bad' }] };
+  if (!obj) return { ok: false, events: [{ text: 'No such object.', kind: 'bad' }] };
+  if (obj.room !== s.room) return { ok: false, events: [{ text: `The ${obj.name} is in ${ROOMS[obj.room].name}, not here.`, kind: 'bad' }] };
+  if (s.holding) return { ok: false, events: [{ text: 'Your hands are full.', kind: 'bad' }] };
+  if (id !== s.realId) {
+    s.status = 'lost';
+    return { ok: true, events: [{ text: `The ${obj.name} was a replica. Its alarm went off and security sealed the building.`, kind: 'bad' }] };
+  }
+  s.holding = id;
+  return { ok: true, events: [{ text: `You took the ${obj.name}. It's the real one! Now get it back to the Lobby.`, kind: 'good' }] };
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = { ROOMS, EDGES, DRONE_LOOP, CLUE_ROOMS, OBJECTS, START_MOVES, ALARM_COST,
+    neighbors, isAdjacent, droneRoom, droneNextRoom, newGame, move, wait, take };
+}
+</script>
+
+<script>
+// ---------- UI ----------
+(function () {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.getElementById('map');
+  const $ = id => document.getElementById(id);
+  let state, log;
+  const roomEls = {}, edgeEls = [];
+
+  function el(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  function buildMap() {
+    for (const [a, b] of EDGES) {
+      const line = el('line', { x1: ROOMS[a].x, y1: ROOMS[a].y, x2: ROOMS[b].x, y2: ROOMS[b].y, class: 'corridor' }, svg);
+      edgeEls.push({ a, b, line });
+    }
+    for (const id in ROOMS) {
+      const r = ROOMS[id];
+      const g = el('g', { class: 'room', 'data-room': id, tabindex: '0', role: 'button', 'aria-label': r.name }, svg);
+      el('rect', { x: r.x - 95, y: r.y - 50, width: 190, height: 100, rx: 14 }, g);
+      const name = el('text', { x: r.x, y: r.y - 14, class: 'name' }, g);
+      name.textContent = r.name;
+      const tag = el('text', { x: r.x, y: r.y + 8, class: 'tag' }, g);
+      g.addEventListener('click', () => act(() => move(state, id), id));
+      g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(() => move(state, id), id); } });
+      roomEls[id] = { g, tag };
+    }
+    // Drone token
+    const drone = el('g', { class: 'token', id: 'droneTok' }, svg);
+    el('circle', { r: 17, fill: '#ff8c5a', stroke: '#0d141d', 'stroke-width': 3 }, drone);
+    el('circle', { r: 6, fill: '#0d141d' }, drone);
+    el('circle', { r: 2.5, fill: '#ff8c5a' }, drone);
+    const dl = el('text', { y: 32, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700, fill: '#ff8c5a' }, drone);
+    dl.textContent = 'DRONE';
+    // Player token
+    const you = el('g', { class: 'token', id: 'youTok' }, svg);
+    el('circle', { r: 17, fill: '#f2c14e', stroke: '#0d141d', 'stroke-width': 3 }, you);
+    const t = el('text', { y: 5, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 800, fill: '#1a1405' }, you);
+    t.textContent = 'YOU';
+  }
+
+  function tagText(id) {
+    if (id === 'lobby') return state.holding ? 'Exit: bring it here!' : 'Exit';
+    if (CLUE_ROOMS.includes(id)) return state.cluesRead.includes(id) ? '✓ clue read' : '? clue';
+    const objs = OBJECTS.filter(o => o.room === id);
+    const left = objs.filter(o => !state.eliminated.includes(o.id) && state.holding !== o.id);
+    return left.length ? left.map(o => o.name).join(' · ') : 'ruled out';
+  }
+
+  function render() {
+    const s = state;
+    const adj = s.status === 'playing' ? neighbors(s.room) : [];
+    const dNow = droneRoom(s), dNext = droneNextRoom(s);
+    for (const id in roomEls) {
+      const { g, tag } = roomEls[id];
+      g.classList.toggle('here', id === s.room);
+      g.classList.toggle('adjacent', adj.includes(id));
+      g.classList.toggle('blocked', !adj.includes(id) && id !== s.room);
+      g.classList.toggle('drone-next', id === dNext);
+      g.setAttribute('aria-label', `${ROOMS[id].name}${adj.includes(id) ? ', reachable' : ''}${id === dNext ? ', drone moving here next' : ''}`);
+      tag.textContent = tagText(id) + (id === dNext ? '  ⟵ drone next' : '');
+    }
+    for (const { a, b, line } of edgeEls) {
+      line.classList.toggle('open', (a === s.room && adj.includes(b)) || (b === s.room && adj.includes(a)));
+    }
+    const shared = dNow === s.room;
+    const yr = ROOMS[s.room], dr = ROOMS[dNow];
+    $('youTok').setAttribute('transform', `translate(${yr.x + (shared ? -26 : 0)},${yr.y + 30})`);
+    $('droneTok').setAttribute('transform', `translate(${dr.x + (shared ? 26 : 62)},${dr.y + 30})`);
+
+    $('nightLabel').textContent = `Night ${s.night}`;
+    $('movesNum').textContent = s.moves;
+    $('movesBox').classList.toggle('low', s.moves <= 3);
+    $('pips').innerHTML = '';
+    for (let i = 0; i < START_MOVES; i++) {
+      const p = document.createElement('span');
+      p.className = 'pip' + (i >= s.moves ? ' used' : '');
+      $('pips').appendChild(p);
+    }
+    const held = s.holding ? OBJECTS.find(o => o.id === s.holding).name : 'nothing';
+    $('statusLine').innerHTML = `You're in <b>${ROOMS[s.room].name}</b> · holding <b>${held}</b> · clues <b>${s.cluesRead.length}/3</b>`;
+
+    // Room actions
+    const box = $('roomActions');
+    box.innerHTML = '';
+    const playing = s.status === 'playing';
+    OBJECTS.filter(o => o.room === s.room).forEach(o => {
+      const b = document.createElement('button');
+      b.className = 'take';
+      const out = s.eliminated.includes(o.id);
+      b.textContent = `Take ${o.name}${out ? ' (ruled out)' : ''}`;
+      b.disabled = !playing || !!s.holding;
+      b.onclick = () => act(() => take(state, o.id));
+      box.appendChild(b);
+    });
+    const w = document.createElement('button');
+    w.textContent = 'Wait 1 turn';
+    w.disabled = !playing;
+    w.onclick = () => act(() => wait(state));
+    box.appendChild(w);
+    const r = document.createElement('button');
+    r.textContent = 'Restart';
+    r.onclick = () => start(s.night);
+    box.appendChild(r);
+
+    let hint = '';
+    if (!playing) hint = 'The night is over.';
+    else if (s.holding) hint = 'Get back to the Lobby. Watch the drone\'s dashed room.';
+    else if (OBJECTS.some(o => o.room === s.room)) {
+      const left = OBJECTS.filter(o => !s.eliminated.includes(o.id)).length;
+      hint = left === 1 ? 'Only one suspect is left. You know which one is real.' : `${left} suspects are still possible. Taking one now is a gamble.`;
+    } else hint = 'Click a room with a blue outline to move. Waiting lets the drone pass you.';
+    $('roomHint').textContent = hint;
+
+    // Suspects + clues
+    const ul = $('suspects');
+    ul.innerHTML = '';
+    OBJECTS.forEach(o => {
+      const li = document.createElement('li');
+      if (s.eliminated.includes(o.id)) li.className = 'out';
+      li.innerHTML = `<span>${o.name}</span><span class="where">${ROOMS[o.room].name}</span>`;
+      ul.appendChild(li);
+    });
+    const ol = $('clues');
+    ol.innerHTML = '';
+    CLUE_ROOMS.forEach(room => {
+      const li = document.createElement('li');
+      if (s.cluesRead.includes(room)) {
+        li.className = 'got';
+        li.textContent = `${ROOMS[room].name}: "${OBJECTS.find(o => o.id === s.clueFor[room]).clue}"`;
+      } else li.textContent = `${ROOMS[room].name}: not read yet`;
+      ol.appendChild(li);
+    });
+
+    // Log
+    const lg = $('log');
+    lg.innerHTML = '';
+    log.slice().reverse().forEach(e => {
+      const li = document.createElement('li');
+      li.className = e.kind;
+      li.textContent = e.text;
+      lg.appendChild(li);
+    });
+
+    // End overlay
+    const ov = $('overlay'), dlg = $('dialog');
+    if (s.status !== 'playing') {
+      const real = OBJECTS.find(o => o.id === s.realId);
+      dlg.className = 'dialog ' + (s.status === 'won' ? 'win' : 'lose');
+      $('endTitle').textContent = s.status === 'won' ? 'Artifact recovered!' : 'Lights on: you lose';
+      $('endText').textContent = s.status === 'won'
+        ? `You got the ${real.name} back with ${s.moves} move${s.moves === 1 ? '' : 's'} to spare in ${s.turn} turns.`
+        : `${log[log.length - 1].text} The real artifact was the ${real.name}.`;
+      setTimeout(() => ov.classList.add('show'), 450);
+    } else ov.classList.remove('show');
+  }
+
+  function act(fn, roomId) {
+    const res = fn();
+    log.push(...res.events);
+    if (!res.ok && roomId && roomEls[roomId]) {
+      const g = roomEls[roomId].g;
+      g.classList.remove('shake'); void g.getBBox(); g.classList.add('shake');
+    }
+    render();
+  }
+
+  function start(night) {
+    state = newGame(night);
+    log = [{ text: `Night ${night}: the real artifact has been swapped for a fake. You start in the Lobby with ${START_MOVES} moves. The drone starts in ${ROOMS[droneRoom(state)].name}.`, kind: 'info' }];
+    render();
+  }
+
+  $('nextNight').onclick = () => start(state.night + 1);
+  $('retryNight').onclick = () => start(state.night);
+
+  buildMap();
+  start(1);
+})();
+</script>
+</body>
+</html>
